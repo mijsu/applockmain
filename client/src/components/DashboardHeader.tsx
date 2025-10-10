@@ -2,7 +2,7 @@ import { Moon, Sun, LogOut, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
-import { getAuth, signOut } from "firebase/auth";
+
 import { useToast } from "@/hooks/use-toast";
 
 export default function DashboardHeader() {
@@ -10,7 +10,6 @@ export default function DashboardHeader() {
   const [childName, setChildName] = useState("");
   const [, setLocation] = useLocation();
   const { toast } = useToast();
-  const auth = getAuth();
 
   useEffect(() => {
     const isDarkMode = document.documentElement.classList.contains("dark");
@@ -26,10 +25,11 @@ export default function DashboardHeader() {
 
   const handleLogout = async () => {
     try {
-      await signOut(auth);
+      // Clear all local storage
       localStorage.removeItem("childUid");
       localStorage.removeItem("childName");
       localStorage.removeItem("isPaired");
+      localStorage.removeItem("pairingCode");
 
       toast({
         title: "Logged out",

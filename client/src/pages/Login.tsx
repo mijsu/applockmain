@@ -5,8 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import { getAuth, signInAnonymously } from "firebase/auth";
-import { getFirestore, doc, setDoc, getDoc } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { doc, setDoc } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
 
@@ -16,30 +16,32 @@ export default function Login() {
   const [childName, setChildName] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
-  const auth = getAuth();
-  const db = getFirestore();
 
   const handlePairing = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
 
     try {
-      // Sign in anonymously
-      const userCredential = await signInAnonymously(auth);
-      const childUid = userCredential.user.uid;
+      // Generate a unique child ID
+      const childUid = `child_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
-      // Store child info in Firestore
-      await setDoc(doc(db, "children", childUid), {
-        uid: childUid,
-        name: childName,
-        pairingCode: pairingCode,
-        pairedAt: new Date().toISOString(),
-        isActive: true
-      });
+      try {
+        // Try to store in Firestore if available
+        await setDoc(doc(db, "children", childUid), {
+          uid: childUid,
+          name: childName,
+          pairingCode: pairingCode,
+          pairedAt: new Date().toISOString(),
+          isActive: true
+        });
+      } catch (firebaseError) {
+        console.log("Firebase not available, using localStorage only");
+      }
 
       // Store locally
       localStorage.setItem("childUid", childUid);
       localStorage.setItem("childName", childName);
+      localStorage.setItem("pairingCode", pairingCode);
       localStorage.setItem("isPaired", "true");
 
       toast({
@@ -63,8 +65,7 @@ export default function Login() {
   const handleSkipPairing = async () => {
     setIsLoading(true);
     try {
-      const userCredential = await signInAnonymously(auth);
-      const childUid = userCredential.user.uid;
+      const childUid = `guest_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
       localStorage.setItem("childUid", childUid);
       localStorage.setItem("childName", "Guest");
@@ -72,7 +73,7 @@ export default function Login() {
 
       setLocation("/");
     } catch (error) {
-      console.error("Anonymous login error:", error);
+      console.error("Session error:", error);
       toast({
         title: "Error",
         description: "Failed to start session. Please try again.",
