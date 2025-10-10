@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -145,7 +144,7 @@ export default function Login() {
 
       // Fetch parent data
       const parentDocSnap = await getDoc(doc(db, "parents", user.uid));
-      
+
       if (parentDocSnap.exists()) {
         const parentData = parentDocSnap.data();
         localStorage.setItem("parentUid", user.uid);
@@ -290,6 +289,7 @@ export default function Login() {
     );
   }
 
+  // Child login section
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-gray-900 dark:to-gray-800 p-4">
       <Card className="w-full max-w-md">
@@ -354,6 +354,6 @@ export default function Login() {
           </form>
         </CardContent>
       </Card>
-    );
-  }
+    </div>
+  );
 }
