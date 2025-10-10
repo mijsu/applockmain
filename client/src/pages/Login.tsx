@@ -5,8 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import { db } from "@/lib/firebase";
+import { db, auth } from "@/lib/firebase";
 import { doc, setDoc } from "firebase/firestore";
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, Baby, User } from "lucide-react";
 
@@ -16,6 +17,10 @@ export default function Login() {
   const [childName, setChildName] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [role, setRole] = useState<"child" | "parent" | null>(null);
+  const [isParentLogin, setIsParentLogin] = useState(true);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [parentName, setParentName] = useState("");
   const { toast } = useToast();
 
   const handlePairing = async (e: React.FormEvent) => {
@@ -23,11 +28,9 @@ export default function Login() {
     setIsLoading(true);
 
     try {
-      // Generate a unique child ID
       const childUid = `child_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
       try {
-        // Try to store in Firestore if available
         await setDoc(doc(db, "children", childUid), {
           uid: childUid,
           name: childName,
@@ -39,11 +42,11 @@ export default function Login() {
         console.log("Firebase not available, using localStorage only");
       }
 
-      // Store locally
       localStorage.setItem("childUid", childUid);
       localStorage.setItem("childName", childName);
       localStorage.setItem("pairingCode", pairingCode);
       localStorage.setItem("isPaired", "true");
+      localStorage.setItem("userRole", "child");
 
       toast({
         title: "Successfully paired!",
@@ -71,6 +74,7 @@ export default function Login() {
       localStorage.setItem("childUid", childUid);
       localStorage.setItem("childName", "Guest");
       localStorage.setItem("isPaired", "false");
+      localStorage.setItem("userRole", "child");
 
       setLocation("/");
     } catch (error) {
@@ -85,15 +89,88 @@ export default function Login() {
     }
   };
 
-  const handleParentLogin = () => {
-    // For now, just redirect to a parent dashboard (you can build this later)
-    localStorage.setItem("userRole", "parent");
-    toast({
-      title: "Parent mode activated",
-      description: "Parent dashboard coming soon!",
-    });
-    // You can create a parent dashboard route later
-    window.location.href = "https://console.firebase.google.com/project/test123-3a081/firestore";
+  const handleParentSignup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+
+    try {
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      const user = userCredential.user;
+
+      // Generate a 6-digit pairing code
+      const newPairingCode = Math.floor(100000 + Math.random() * 900000).toString();
+
+      // Store parent info in Firestore
+      await setDoc(doc(db, "parents", user.uid), {
+        uid: user.uid,
+        name: parentName,
+        email: email,
+        pairingCode: newPairingCode,
+        createdAt: new Date().toISOString(),
+        children: []
+      });
+
+      localStorage.setItem("parentUid", user.uid);
+      localStorage.setItem("parentName", parentName);
+      localStorage.setItem("parentPairingCode", newPairingCode);
+      localStorage.setItem("userRole", "parent");
+
+      toast({
+        title: "Account created!",
+        description: `Your pairing code is: ${newPairingCode}. Share this with your child to pair their device.`,
+      });
+
+      // Redirect to Firebase console for now (you can build a parent dashboard later)
+      window.location.href = "https://console.firebase.google.com/project/test123-3a081/firestore";
+    } catch (error: any) {
+      console.error("Signup error:", error);
+      toast({
+        title: "Signup failed",
+        description: error.message || "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleParentLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+
+    try {
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      const user = userCredential.user;
+
+      // Fetch parent data
+      const parentDoc = await import("firebase/firestore").then(m => m.getDoc(doc(db, "parents", user.uid)));
+      
+      if (parentDoc.exists()) {
+        const parentData = parentDoc.data();
+        localStorage.setItem("parentUid", user.uid);
+        localStorage.setItem("parentName", parentData.name);
+        localStorage.setItem("parentPairingCode", parentData.pairingCode);
+        localStorage.setItem("userRole", "parent");
+
+        toast({
+          title: "Welcome back!",
+          description: `Logged in as ${parentData.name}`,
+        });
+
+        window.location.href = "https://console.firebase.google.com/project/test123-3a081/firestore";
+      } else {
+        throw new Error("Parent profile not found");
+      }
+    } catch (error: any) {
+      console.error("Login error:", error);
+      toast({
+        title: "Login failed",
+        description: error.message || "Please check your credentials.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   if (!role) {
@@ -132,23 +209,79 @@ export default function Login() {
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-gray-900 dark:to-gray-800 p-4">
         <Card className="w-full max-w-md">
           <CardHeader className="text-center">
-            <CardTitle className="text-3xl">👨‍👩‍👧‍👦 Parent Login</CardTitle>
-            <CardDescription>Access parent controls and monitoring</CardDescription>
+            <CardTitle className="text-3xl">👨‍👩‍👧‍👦 Parent {isParentLogin ? "Login" : "Sign Up"}</CardTitle>
+            <CardDescription>
+              {isParentLogin ? "Access your parent account" : "Create a parent account to manage your children's devices"}
+            </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <Button
-              onClick={handleParentLogin}
-              className="w-full"
-            >
-              Access Firebase Console
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => setRole(null)}
-              className="w-full"
-            >
-              Back
-            </Button>
+          <CardContent>
+            <form onSubmit={isParentLogin ? handleParentLogin : handleParentSignup} className="space-y-4">
+              {!isParentLogin && (
+                <div className="space-y-2">
+                  <Label htmlFor="parentName">Your Name</Label>
+                  <Input
+                    id="parentName"
+                    placeholder="Enter your name"
+                    value={parentName}
+                    onChange={(e) => setParentName(e.target.value)}
+                    required
+                  />
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <Label htmlFor="email">Email</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="Enter your email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="password">Password</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  placeholder="Enter your password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+              </div>
+
+              <Button type="submit" className="w-full" disabled={isLoading}>
+                {isLoading ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    {isParentLogin ? "Logging in..." : "Creating account..."}
+                  </>
+                ) : (
+                  isParentLogin ? "Login" : "Create Account"
+                )}
+              </Button>
+
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={() => setIsParentLogin(!isParentLogin)}
+              >
+                {isParentLogin ? "Need an account? Sign up" : "Already have an account? Login"}
+              </Button>
+
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setRole(null)}
+                className="w-full"
+              >
+                Back to Role Selection
+              </Button>
+            </form>
           </CardContent>
         </Card>
       </div>
