@@ -1,29 +1,45 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useQuery, useMutation } from '@tanstack/react-query';
+import { apiRequest } from '@/lib/queryClient';
+import { saveUsageLog, getUsageLog } from '@/lib/firebase';
+import { useToast } from '@/hooks/use-toast';
+import type { App } from '@shared/schema';
 import DashboardHeader from '@/components/DashboardHeader';
 import AppCard from '@/components/AppCard';
 import AppIframe from '@/components/AppIframe';
 import LockOverlay from '@/components/LockOverlay';
 import EmptyState from '@/components/EmptyState';
 
-interface App {
-  id: string;
-  name: string;
-  icon: string;
-  url: string;
-  timeLimit: number;
-}
-
 export default function Dashboard() {
-  const [apps] = useState<App[]>([
-    { id: 'youtube', name: 'YouTube', icon: '📺', url: 'https://www.youtube.com', timeLimit: 60 },
-    { id: 'games', name: 'Fun Games', icon: '🎮', url: 'https://www.example.com/games', timeLimit: 45 },
-    { id: 'drawing', name: 'Drawing', icon: '🎨', url: 'https://www.example.com/draw', timeLimit: 30 },
-    { id: 'music', name: 'Music', icon: '🎵', url: 'https://www.example.com/music', timeLimit: 90 },
-  ]);
+  const { toast } = useToast();
+  const { data: apps = [], isLoading, error } = useQuery<App[]>({
+    queryKey: ['/api/apps']
+  });
 
   const [openApp, setOpenApp] = useState<{ id: string; url: string; name: string } | null>(null);
   const [showLock, setShowLock] = useState(false);
   const [appTimeUsed, setAppTimeUsed] = useState<Record<string, number>>({});
+  const prevOpenAppRef = useRef(openApp);
+
+  const getTodayDate = () => {
+    const today = new Date();
+    return today.toISOString().split('T')[0];
+  };
+
+  const saveUsageMutation = useMutation({
+    mutationFn: async (data: { appId: string; date: string; minutesUsed: number }) => {
+      const res = await apiRequest('POST', '/api/usage', data);
+      return res.json();
+    },
+    onError: (error) => {
+      console.error('Failed to save usage:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Failed to save usage data. Please try again.'
+      });
+    }
+  });
 
   useEffect(() => {
     const theme = localStorage.getItem('theme');
@@ -31,13 +47,56 @@ export default function Dashboard() {
       document.documentElement.classList.add('dark');
     }
 
-    const loadedTimes: Record<string, number> = {};
-    apps.forEach(app => {
-      const storedTime = localStorage.getItem(`app_time_${app.id}`);
-      loadedTimes[app.id] = storedTime ? Number(storedTime) : 0;
-    });
-    setAppTimeUsed(loadedTimes);
+    const loadInitialUsage = async () => {
+      if (apps.length === 0) return;
+      
+      const today = getTodayDate();
+      const loadedTimes: Record<string, number> = {};
+      
+      for (const app of apps) {
+        const localTime = localStorage.getItem(`app_time_${app.id}`);
+        
+        if (localTime) {
+          loadedTimes[app.id] = Number(localTime);
+        } else {
+          const usageLog = await getUsageLog(app.id, today);
+          loadedTimes[app.id] = usageLog?.minutesUsed || 0;
+        }
+      }
+      
+      setAppTimeUsed(loadedTimes);
+    };
+
+    loadInitialUsage();
   }, [apps]);
+
+  useEffect(() => {
+    if (prevOpenAppRef.current !== null && openApp === null) {
+      const syncUsage = async () => {
+        const today = getTodayDate();
+        const previousAppId = prevOpenAppRef.current!.id;
+        const storedTime = localStorage.getItem(`app_time_${previousAppId}`);
+        const minutesUsed = storedTime ? Number(storedTime) : 0;
+
+        await saveUsageLog(previousAppId, today, minutesUsed);
+
+        saveUsageMutation.mutate({
+          appId: previousAppId,
+          date: today,
+          minutesUsed
+        });
+
+        setAppTimeUsed(prev => ({
+          ...prev,
+          [previousAppId]: minutesUsed
+        }));
+      };
+
+      syncUsage();
+    }
+
+    prevOpenAppRef.current = openApp;
+  }, [openApp]);
 
   const handleOpenApp = (id: string, url: string, name: string) => {
     setOpenApp({ id, url, name });
@@ -73,6 +132,49 @@ export default function Dashboard() {
 
   if (showLock) {
     return <LockOverlay />;
+  }
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <DashboardHeader
+          childName="Alex"
+          totalDailyMinutes={totalDailyMinutes}
+          minutesUsed={totalMinutesUsed}
+        />
+        <main className="max-w-7xl mx-auto px-6 py-8">
+          <h1 className="text-3xl font-bold mb-8">My Apps</h1>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[1, 2, 3].map(i => (
+              <div 
+                key={i} 
+                className="h-48 bg-muted animate-pulse rounded-2xl" 
+                data-testid={`skeleton-app-${i}`} 
+              />
+            ))}
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-background">
+        <DashboardHeader
+          childName="Alex"
+          totalDailyMinutes={totalDailyMinutes}
+          minutesUsed={totalMinutesUsed}
+        />
+        <main className="max-w-7xl mx-auto px-6 py-8">
+          <div className="text-center py-12">
+            <p className="text-destructive text-lg" data-testid="text-error">
+              Failed to load apps. Please try again later.
+            </p>
+          </div>
+        </main>
+      </div>
+    );
   }
 
   const hasApps = apps.length > 0;
