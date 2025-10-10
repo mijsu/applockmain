@@ -34,7 +34,7 @@ class Storage {
         id: "youtube",
         name: "YouTube",
         icon: "📺",
-        url: "https://www.youtube.com",
+        url: "https://www.youtube.com/embed/dQw4w9WgXcQ",
         timeLimit: 60,
       },
       {

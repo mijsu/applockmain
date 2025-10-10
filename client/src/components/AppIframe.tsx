@@ -110,7 +110,8 @@ export default function AppIframe({ app, initialMinutesUsed, onClose, onUsageUpd
         src={app.url}
         className="w-full h-[calc(100vh-73px)]"
         title={app.name}
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+        sandbox="allow-same-origin allow-scripts allow-popups allow-forms allow-modals allow-presentation"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
         allowFullScreen
       />
     </div>
