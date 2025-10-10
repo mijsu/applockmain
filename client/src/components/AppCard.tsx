@@ -16,6 +16,8 @@ interface AppCardProps {
 }
 
 export default function AppCard({ app, minutesUsed, onOpen }: AppCardProps) {
+  if (!app) return null;
+
   const remainingMinutes = Math.max(0, app.timeLimit - minutesUsed);
   const percentageUsed = (minutesUsed / app.timeLimit) * 100;
   const isLocked = remainingMinutes === 0;

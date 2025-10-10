@@ -29,31 +29,35 @@ class Storage {
   }
 
   private seedApps() {
-    const sampleApps: Omit<App, 'id'>[] = [
+    const sampleApps: App[] = [
       {
+        id: "youtube",
         name: "YouTube",
         icon: "📺",
         url: "https://www.youtube.com",
-        timeLimit: 60
+        timeLimit: 60,
       },
       {
+        id: "games",
         name: "Fun Games",
         icon: "🎮",
-        url: "https://poki.com",
-        timeLimit: 45
+        url: "https://www.crazygames.com",
+        timeLimit: 45,
       },
       {
+        id: "drawing",
         name: "Drawing",
         icon: "🎨",
-        url: "https://www.tuxpaint.org/demo/",
-        timeLimit: 30
+        url: "https://www.tuxpaint.org/",
+        timeLimit: 30,
       },
       {
+        id: "music",
         name: "Music",
         icon: "🎵",
-        url: "https://www.youtube.com/music",
-        timeLimit: 90
-      }
+        url: "https://www.spotify.com",
+        timeLimit: 90,
+      },
     ];
 
     sampleApps.forEach(app => {
