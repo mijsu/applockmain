@@ -1,106 +1,118 @@
-import { useEffect, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { ArrowLeft, Clock } from 'lucide-react';
-import { saveUsageLog } from '@/lib/firebase';
-import { apiRequest } from '@/lib/queryClient';
 
-export interface AppIframeProps {
-  appId: string;
-  appName: string;
-  appUrl: string;
+import { useEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { saveUsageLog } from "@/lib/firebase";
+import { useToast } from "@/hooks/use-toast";
+import LockOverlay from "./LockOverlay";
+
+interface AppIframeProps {
+  app: {
+    id: string;
+    name: string;
+    icon: string;
+    url: string;
+    timeLimit: number;
+  };
+  initialMinutesUsed: number;
   onClose: () => void;
-  onTimeUp: () => void;
-  timeLimit: number;
-  initialTimeUsed: number;
+  onUsageUpdate: (minutes: number) => void;
 }
 
-async function syncUsageToCloud(appId: string, date: string, minutesUsed: number) {
-  try {
-    await saveUsageLog(appId, date, minutesUsed);
-  } catch (error) {
-    console.error('Failed to sync usage to Firebase:', error);
-  }
-
-  try {
-    await apiRequest('POST', '/api/usage', { appId, date, minutesUsed });
-  } catch (error) {
-    console.error('Failed to sync usage to backend:', error);
-  }
-}
-
-export default function AppIframe({ 
-  appId, 
-  appName, 
-  appUrl, 
-  onClose, 
-  onTimeUp,
-  timeLimit,
-  initialTimeUsed 
-}: AppIframeProps) {
-  const [timeUsed, setTimeUsed] = useState(initialTimeUsed);
-  const remainingMinutes = Math.max(0, timeLimit - timeUsed);
+export default function AppIframe({ app, initialMinutesUsed, onClose, onUsageUpdate }: AppIframeProps) {
+  const [minutesUsed, setMinutesUsed] = useState(initialMinutesUsed);
+  const [isLocked, setIsLocked] = useState(false);
+  const intervalRef = useRef<NodeJS.Timeout | null>(null);
+  const { toast } = useToast();
 
   useEffect(() => {
-    const currentDate = new Date().toISOString().split('T')[0];
-    
-    const interval = setInterval(() => {
-      setTimeUsed(prev => {
-        const newTime = prev + 1;
-        
-        localStorage.setItem(`app_time_${appId}_${currentDate}`, String(newTime));
-        
-        syncUsageToCloud(appId, currentDate, newTime);
-        
-        if (newTime >= timeLimit) {
-          clearInterval(interval);
-          onTimeUp();
-        }
-        
-        return newTime;
-      });
-    }, 60000);
+    // Check if already locked
+    if (minutesUsed >= app.timeLimit) {
+      setIsLocked(true);
+      return;
+    }
 
-    return () => clearInterval(interval);
-  }, [appId, timeLimit, onTimeUp]);
+    // Start timer - increment every minute
+    intervalRef.current = setInterval(async () => {
+      setMinutesUsed(prev => {
+        const newMinutes = prev + 1;
+        
+        // Save to localStorage immediately
+        const today = new Date().toISOString().split('T')[0];
+        const storageKey = `usage_${app.id}_${today}`;
+        localStorage.setItem(storageKey, newMinutes.toString());
+        
+        // Sync to Firebase and backend
+        saveUsageLog(app.id, today, newMinutes).catch(err => {
+          console.error("Failed to sync usage:", err);
+        });
+
+        // Also sync to backend API
+        fetch('/api/usage', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            appId: app.id,
+            date: today,
+            minutesUsed: newMinutes
+          })
+        }).catch(err => {
+          console.error("Failed to sync to backend:", err);
+        });
+
+        // Update parent component
+        onUsageUpdate(newMinutes);
+
+        // Check if time limit reached
+        if (newMinutes >= app.timeLimit) {
+          setIsLocked(true);
+          toast({
+            title: "Time's up!",
+            description: `You've reached your ${app.timeLimit} minute limit for ${app.name}.`,
+            variant: "destructive"
+          });
+        }
+
+        return newMinutes;
+      });
+    }, 60000); // 60 seconds = 1 minute
+
+    return () => {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+      }
+    };
+  }, [app.id, app.name, app.timeLimit, minutesUsed, onUsageUpdate, toast]);
+
+  const handleClose = () => {
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current);
+    }
+    onClose();
+  };
+
+  if (isLocked) {
+    return <LockOverlay appName={app.name} onClose={handleClose} />;
+  }
 
   return (
-    <div className="fixed inset-0 z-30 bg-background flex flex-col" data-testid="iframe-container">
-      <div className="bg-card border-b px-4 py-3 flex items-center justify-between shadow-sm">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onClose}
-          data-testid="button-close-app"
-          className="gap-2"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Back
-        </Button>
-
-        <h2 className="font-semibold text-lg" data-testid="text-iframe-app-name">
-          {appName}
-        </h2>
-
-        <div className="flex items-center gap-2 text-sm font-semibold">
-          <Clock className="w-4 h-4" />
-          <span 
-            className={remainingMinutes <= 5 ? 'text-destructive' : remainingMinutes <= 15 ? 'text-warning' : 'text-success'}
-            data-testid="text-iframe-time-remaining"
-          >
-            {remainingMinutes} min
-          </span>
+    <div className="fixed inset-0 z-50 bg-background">
+      <div className="flex items-center justify-between p-4 border-b">
+        <div className="flex items-center gap-2">
+          <span className="text-2xl">{app.icon}</span>
+          <h2 className="text-xl font-semibold">{app.name}</h2>
         </div>
+        <Button variant="ghost" size="icon" onClick={handleClose}>
+          <X className="h-6 w-6" />
+        </Button>
       </div>
-
-      <div className="flex-1 relative">
-        <iframe
-          src={appUrl}
-          title={appName}
-          className="w-full h-full border-0"
-          allowFullScreen
-          data-testid="iframe-app"
-        />
-      </div>
+      <iframe
+        src={app.url}
+        className="w-full h-[calc(100vh-73px)]"
+        title={app.name}
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+        allowFullScreen
+      />
     </div>
   );
 }

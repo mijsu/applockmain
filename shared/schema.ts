@@ -45,3 +45,21 @@ export const insertUsageLogSchema = createInsertSchema(usageLogs).omit({
 
 export type InsertUsageLog = z.infer<typeof insertUsageLogSchema>;
 export type UsageLog = typeof usageLogs.$inferSelect;
+
+export const AppSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  icon: z.string(),
+  url: z.string().url(),
+  timeLimit: z.number().int().positive()
+});
+
+export const UsageLogSchema = z.object({
+  id: z.string(),
+  appId: z.string(),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), // YYYY-MM-DD format
+  minutesUsed: z.number().int().min(0)
+});
+
+export type App = z.infer<typeof AppSchema>;
+export type UsageLog = z.infer<typeof UsageLogSchema>;

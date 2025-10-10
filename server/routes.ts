@@ -1,71 +1,53 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertUsageLogSchema } from "@shared/schema";
+import { z } from "zod";
 
-export async function registerRoutes(app: Express): Promise<Server> {
-  app.get("/api/apps", async (req, res) => {
+const UsageLogSchema = z.object({
+  appId: z.string(),
+  date: z.string(),
+  minutesUsed: z.number().int().min(0)
+});
+
+export function registerRoutes(app: Express): Server {
+  // Get all apps
+  app.get("/api/apps", (_req, res) => {
+    const apps = storage.getApps();
+    res.json(apps);
+  });
+
+  // Get specific app
+  app.get("/api/apps/:id", (req, res) => {
+    const app = storage.getApp(req.params.id);
+    if (!app) {
+      return res.status(404).json({ message: "App not found" });
+    }
+    res.json(app);
+  });
+
+  // Save usage log
+  app.post("/api/usage", (req, res) => {
     try {
-      const apps = await storage.getApps();
-      res.json(apps);
+      const data = UsageLogSchema.parse(req.body);
+      const log = storage.saveUsageLog(data.appId, data.date, data.minutesUsed);
+      res.json(log);
     } catch (error) {
-      console.error("Error fetching apps:", error);
-      res.status(500).json({ error: "Failed to fetch apps" });
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid request data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Internal server error" });
     }
   });
 
-  app.get("/api/apps/:id", async (req, res) => {
-    try {
-      const { id } = req.params;
-      const app = await storage.getApp(id);
-      
-      if (!app) {
-        return res.status(404).json({ error: "App not found" });
-      }
-      
-      res.json(app);
-    } catch (error) {
-      console.error("Error fetching app:", error);
-      res.status(500).json({ error: "Failed to fetch app" });
+  // Get usage log for specific app and date
+  app.get("/api/usage/:appId/:date", (req, res) => {
+    const log = storage.getUsageLog(req.params.appId, req.params.date);
+    if (!log) {
+      return res.status(404).json({ message: "Usage log not found" });
     }
-  });
-
-  app.post("/api/usage", async (req, res) => {
-    try {
-      const validationResult = insertUsageLogSchema.safeParse(req.body);
-      
-      if (!validationResult.success) {
-        return res.status(400).json({ 
-          error: "Validation failed", 
-          details: validationResult.error.errors 
-        });
-      }
-      
-      const usageLog = await storage.saveUsageLog(validationResult.data);
-      res.json(usageLog);
-    } catch (error) {
-      console.error("Error saving usage log:", error);
-      res.status(500).json({ error: "Failed to save usage log" });
-    }
-  });
-
-  app.get("/api/usage/:appId/:date", async (req, res) => {
-    try {
-      const { appId, date } = req.params;
-      const usageLog = await storage.getUsageLog(appId, date);
-      
-      if (!usageLog) {
-        return res.json({});
-      }
-      
-      res.json(usageLog);
-    } catch (error) {
-      console.error("Error fetching usage log:", error);
-      res.status(500).json({ error: "Failed to fetch usage log" });
-    }
+    res.json(log);
   });
 
   const httpServer = createServer(app);
-
   return httpServer;
 }

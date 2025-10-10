@@ -1,90 +1,92 @@
-import { initializeApp, FirebaseApp } from 'firebase/app';
-import { getFirestore, Firestore, doc, setDoc, getDoc } from 'firebase/firestore';
 
-interface UsageLog {
+import { initializeApp } from 'firebase/app';
+import { getFirestore, doc, setDoc, getDoc } from 'firebase/firestore';
+
+// Firebase configuration from environment variables
+const firebaseConfig = {
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+};
+
+// Check if Firebase is configured
+const isFirebaseConfigured = firebaseConfig.apiKey && firebaseConfig.projectId;
+
+// Initialize Firebase only if configured
+let db: ReturnType<typeof getFirestore> | null = null;
+
+if (isFirebaseConfigured) {
+  try {
+    const app = initializeApp(firebaseConfig);
+    db = getFirestore(app);
+    console.log("Firebase initialized successfully");
+  } catch (error) {
+    console.warn("Firebase initialization failed, using localStorage only:", error);
+  }
+}
+
+export interface UsageLog {
+  id: string;
   appId: string;
   date: string;
   minutesUsed: number;
 }
 
-let firebaseApp: FirebaseApp | null = null;
-let firestoreDb: Firestore | null = null;
+export async function saveUsageLog(appId: string, date: string, minutesUsed: number): Promise<void> {
+  // Always save to localStorage
+  const storageKey = `usage_${appId}_${date}`;
+  localStorage.setItem(storageKey, minutesUsed.toString());
 
-export function isFirebaseConfigured(): boolean {
-  return !!import.meta.env.VITE_FIREBASE_API_KEY;
-}
-
-if (isFirebaseConfigured()) {
-  const firebaseConfig = {
-    apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-    authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-    projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-    storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-    messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-    appId: import.meta.env.VITE_FIREBASE_APP_ID,
-  };
-
-  try {
-    firebaseApp = initializeApp(firebaseConfig);
-    firestoreDb = getFirestore(firebaseApp);
-  } catch (error) {
-    console.error('Failed to initialize Firebase:', error);
-    firestoreDb = null;
-  }
-}
-
-export const db = firestoreDb;
-
-export async function saveUsageLog(
-  appId: string,
-  date: string,
-  minutesUsed: number
-): Promise<void> {
-  const usageLog: UsageLog = { appId, date, minutesUsed };
-
+  // Try to save to Firebase if configured
   if (db) {
     try {
-      const docRef = doc(db, 'usageLogs', `${appId}_${date}`);
-      await setDoc(docRef, usageLog);
-      
-      localStorage.setItem(`usageLog_${appId}_${date}`, JSON.stringify(usageLog));
+      const logId = `${appId}_${date}`;
+      await setDoc(doc(db, 'usageLogs', logId), {
+        id: logId,
+        appId,
+        date,
+        minutesUsed,
+        updatedAt: new Date().toISOString()
+      });
     } catch (error) {
-      console.error('Failed to save usage log to Firestore:', error);
-      
-      localStorage.setItem(`usageLog_${appId}_${date}`, JSON.stringify(usageLog));
+      console.error("Failed to save to Firebase:", error);
+      // Continue with localStorage fallback
     }
-  } else {
-    localStorage.setItem(`usageLog_${appId}_${date}`, JSON.stringify(usageLog));
   }
 }
 
-export async function getUsageLog(
-  appId: string,
-  date: string
-): Promise<UsageLog | null> {
+export async function getUsageLog(appId: string, date: string): Promise<UsageLog | null> {
+  // First try localStorage
+  const storageKey = `usage_${appId}_${date}`;
+  const stored = localStorage.getItem(storageKey);
+  
+  if (stored) {
+    return {
+      id: `${appId}_${date}`,
+      appId,
+      date,
+      minutesUsed: parseInt(stored, 10)
+    };
+  }
+
+  // Try Firebase if configured
   if (db) {
     try {
-      const docRef = doc(db, 'usageLogs', `${appId}_${date}`);
+      const logId = `${appId}_${date}`;
+      const docRef = doc(db, 'usageLogs', logId);
       const docSnap = await getDoc(docRef);
-
+      
       if (docSnap.exists()) {
-        const data = docSnap.data() as UsageLog;
-        
-        localStorage.setItem(`usageLog_${appId}_${date}`, JSON.stringify(data));
-        return data;
+        const data = docSnap.data();
+        // Also cache in localStorage
+        localStorage.setItem(storageKey, data.minutesUsed.toString());
+        return data as UsageLog;
       }
     } catch (error) {
-      console.error('Failed to get usage log from Firestore:', error);
-    }
-  }
-
-  const localData = localStorage.getItem(`usageLog_${appId}_${date}`);
-  if (localData) {
-    try {
-      return JSON.parse(localData) as UsageLog;
-    } catch (error) {
-      console.error('Failed to parse usage log from localStorage:', error);
-      return null;
+      console.error("Failed to fetch from Firebase:", error);
     }
   }
 

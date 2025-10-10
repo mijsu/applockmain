@@ -1,34 +1,64 @@
-import { Lock } from 'lucide-react';
 
-export interface LockOverlayProps {
-  message?: string;
-  subMessage?: string;
+import { Lock } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { motion } from "framer-motion";
+
+interface LockOverlayProps {
+  appName: string;
+  onClose: () => void;
 }
 
-export default function LockOverlay({ 
-  message = "Time Limit Reached", 
-  subMessage = "You've used all your time for this app. Take a break and try again later!" 
-}: LockOverlayProps) {
+export default function LockOverlay({ appName, onClose }: LockOverlayProps) {
   return (
-    <div 
-      className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center"
-      data-testid="overlay-lock"
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.5 }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-sm"
     >
-      <div className="text-center space-y-6 px-6 max-w-md">
-        <div className="flex justify-center">
-          <div className="w-24 h-24 rounded-full bg-destructive/20 flex items-center justify-center animate-pulse">
-            <Lock className="w-12 h-12 text-destructive" />
-          </div>
-        </div>
+      <div className="text-center space-y-6 p-8">
+        <motion.div
+          initial={{ scale: 0 }}
+          animate={{ scale: 1 }}
+          transition={{ 
+            type: "spring", 
+            stiffness: 200, 
+            damping: 10,
+            delay: 0.2 
+          }}
+        >
+          <Lock className="h-24 w-24 mx-auto text-red-500" />
+        </motion.div>
         
-        <h1 className="text-3xl font-bold text-white" data-testid="text-lock-title">
-          {message}
-        </h1>
-        
-        <p className="text-lg text-gray-300" data-testid="text-lock-message">
-          {subMessage}
-        </p>
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4 }}
+          className="space-y-2"
+        >
+          <h2 className="text-3xl font-bold text-white">Time's Up!</h2>
+          <p className="text-xl text-gray-300">
+            You've reached your daily limit for {appName}
+          </p>
+        </motion.div>
+
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.6 }}
+        >
+          <p className="text-gray-400 mb-6">
+            Come back tomorrow to play again!
+          </p>
+          <Button 
+            size="lg" 
+            onClick={onClose}
+            className="bg-primary hover:bg-primary/90"
+          >
+            Back to Dashboard
+          </Button>
+        </motion.div>
       </div>
-    </div>
+    </motion.div>
   );
 }
