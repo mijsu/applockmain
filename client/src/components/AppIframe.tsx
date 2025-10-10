@@ -41,13 +41,14 @@ export default function AppIframe({
   const remainingMinutes = Math.max(0, timeLimit - timeUsed);
 
   useEffect(() => {
+    const currentDate = new Date().toISOString().split('T')[0];
+    
     const interval = setInterval(() => {
       setTimeUsed(prev => {
         const newTime = prev + 1;
         
-        localStorage.setItem(`app_time_${appId}`, String(newTime));
+        localStorage.setItem(`app_time_${appId}_${currentDate}`, String(newTime));
         
-        const currentDate = new Date().toISOString().split('T')[0];
         syncUsageToCloud(appId, currentDate, newTime);
         
         if (newTime >= timeLimit) {

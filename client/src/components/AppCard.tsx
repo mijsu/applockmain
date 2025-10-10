@@ -33,7 +33,8 @@ export default function AppCard({ id, name, icon, url, timeLimit, timeUsed, onOp
   };
 
   useEffect(() => {
-    const storedTime = localStorage.getItem(`app_time_${id}`);
+    const today = new Date().toISOString().split('T')[0];
+    const storedTime = localStorage.getItem(`app_time_${id}_${today}`);
     if (storedTime) {
       setCurrentTimeUsed(Number(storedTime));
     }

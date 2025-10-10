@@ -54,7 +54,7 @@ export default function Dashboard() {
       const loadedTimes: Record<string, number> = {};
       
       for (const app of apps) {
-        const localTime = localStorage.getItem(`app_time_${app.id}`);
+        const localTime = localStorage.getItem(`app_time_${app.id}_${today}`);
         
         if (localTime) {
           loadedTimes[app.id] = Number(localTime);
@@ -75,7 +75,7 @@ export default function Dashboard() {
       const syncUsage = async () => {
         const today = getTodayDate();
         const previousAppId = prevOpenAppRef.current!.id;
-        const storedTime = localStorage.getItem(`app_time_${previousAppId}`);
+        const storedTime = localStorage.getItem(`app_time_${previousAppId}_${today}`);
         const minutesUsed = storedTime ? Number(storedTime) : 0;
 
         await saveUsageLog(previousAppId, today, minutesUsed);
