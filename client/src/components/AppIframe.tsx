@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Clock } from 'lucide-react';
+import { saveUsageLog } from '@/lib/firebase';
+import { apiRequest } from '@/lib/queryClient';
 
 export interface AppIframeProps {
   appId: string;
@@ -10,6 +12,20 @@ export interface AppIframeProps {
   onTimeUp: () => void;
   timeLimit: number;
   initialTimeUsed: number;
+}
+
+async function syncUsageToCloud(appId: string, date: string, minutesUsed: number) {
+  try {
+    await saveUsageLog(appId, date, minutesUsed);
+  } catch (error) {
+    console.error('Failed to sync usage to Firebase:', error);
+  }
+
+  try {
+    await apiRequest('POST', '/api/usage', { appId, date, minutesUsed });
+  } catch (error) {
+    console.error('Failed to sync usage to backend:', error);
+  }
 }
 
 export default function AppIframe({ 
@@ -28,7 +44,11 @@ export default function AppIframe({
     const interval = setInterval(() => {
       setTimeUsed(prev => {
         const newTime = prev + 1;
+        
         localStorage.setItem(`app_time_${appId}`, String(newTime));
+        
+        const currentDate = new Date().toISOString().split('T')[0];
+        syncUsageToCloud(appId, currentDate, newTime);
         
         if (newTime >= timeLimit) {
           clearInterval(interval);
