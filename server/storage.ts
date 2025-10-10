@@ -34,7 +34,7 @@ class Storage {
         id: "youtube",
         name: "YouTube",
         icon: "📺",
-        url: "https://www.youtube.com/embed/dQw4w9WgXcQ",
+        url: "https://www.youtube.com/embed/videoseries?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf",
         timeLimit: 60,
       },
       {
