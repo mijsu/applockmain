@@ -4,8 +4,10 @@ import DashboardHeader from "@/components/DashboardHeader";
 import AppCard from "@/components/AppCard";
 import AppIframe from "@/components/AppIframe";
 import EmptyState from "@/components/EmptyState";
+import LockOverlay from "@/components/LockOverlay";
 import { Loader2 } from "lucide-react";
 import { getUsageLog } from "@/lib/firebase";
+import { useRemoteLock } from "@/hooks/useRemoteLock";
 import { initializeApp } from "firebase/app";
 import { getFirestore, collection, query, where, getDocs } from "firebase/firestore";
 
@@ -40,6 +42,7 @@ export default function Dashboard() {
   const [selectedApp, setSelectedApp] = useState<App | null>(null);
   const [usageData, setUsageData] = useState<Record<string, number>>({});
   const today = new Date().toISOString().split('T')[0];
+  const isRemoteLocked = useRemoteLock();
 
   // Fetch apps from backend
   const { data: apps, isLoading, error } = useQuery<App[]>({
@@ -153,6 +156,13 @@ export default function Dashboard() {
           initialMinutesUsed={usageData[selectedApp.id] || 0}
           onClose={handleCloseApp}
           onUsageUpdate={(minutes) => handleUsageUpdate(selectedApp.id, minutes)}
+        />
+      )}
+
+      {isRemoteLocked && (
+        <LockOverlay
+          title="Device Locked by Parent"
+          message="This device has been locked remotely. Please contact your parent to unlock."
         />
       )}
     </div>

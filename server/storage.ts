@@ -61,8 +61,7 @@ class Storage {
     ];
 
     sampleApps.forEach(app => {
-      const id = randomUUID();
-      this.apps.set(id, { ...app, id });
+      this.apps.set(app.id, app);
     });
   }
 
