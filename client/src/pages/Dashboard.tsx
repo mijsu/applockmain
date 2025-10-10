@@ -118,7 +118,7 @@ export default function Dashboard() {
           <EmptyState />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {apps.filter(app => app && app.id && app.timeLimit).map((app) => (
+            {apps.filter(app => app && app.id && app.name && app.timeLimit).map((app) => (
               <AppCard
                 key={app.id}
                 app={app}

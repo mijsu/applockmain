@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { db, auth } from "@/lib/firebase";
-import { doc, setDoc } from "firebase/firestore";
+import { doc, setDoc, getDoc } from "firebase/firestore";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, Baby, User } from "lucide-react";
@@ -116,12 +116,13 @@ export default function Login() {
       localStorage.setItem("userRole", "parent");
 
       toast({
-        title: "Account created!",
+        title: "Account created successfully!",
         description: `Your pairing code is: ${newPairingCode}. Share this with your child to pair their device.`,
+        duration: 10000,
       });
 
-      // Redirect to Firebase console for now (you can build a parent dashboard later)
-      window.location.href = "https://console.firebase.google.com/project/test123-3a081/firestore";
+      // Redirect to parent dashboard
+      setLocation("/parent");
     } catch (error: any) {
       console.error("Signup error:", error);
       toast({
@@ -143,10 +144,10 @@ export default function Login() {
       const user = userCredential.user;
 
       // Fetch parent data
-      const parentDoc = await import("firebase/firestore").then(m => m.getDoc(doc(db, "parents", user.uid)));
+      const parentDocSnap = await getDoc(doc(db, "parents", user.uid));
       
-      if (parentDoc.exists()) {
-        const parentData = parentDoc.data();
+      if (parentDocSnap.exists()) {
+        const parentData = parentDocSnap.data();
         localStorage.setItem("parentUid", user.uid);
         localStorage.setItem("parentName", parentData.name);
         localStorage.setItem("parentPairingCode", parentData.pairingCode);
@@ -157,7 +158,8 @@ export default function Login() {
           description: `Logged in as ${parentData.name}`,
         });
 
-        window.location.href = "https://console.firebase.google.com/project/test123-3a081/firestore";
+        // Redirect to parent dashboard
+        setLocation("/parent");
       } else {
         throw new Error("Parent profile not found");
       }
@@ -351,7 +353,7 @@ export default function Login() {
             </Button>
           </form>
         </CardContent>
-      </Card>
-    </div>
-  );
+      </div>
+    );
+  }
 }
