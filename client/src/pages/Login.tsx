@@ -353,7 +353,7 @@ export default function Login() {
             </Button>
           </form>
         </CardContent>
-      </div>
+      </Card>
     );
   }
 }
