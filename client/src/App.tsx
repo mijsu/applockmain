@@ -13,6 +13,10 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
   const [, setLocation] = useLocation();
 
   useEffect(() => {
+    // Add connection status check
+    console.log('Checking auth state...');
+    const checkAuth = async () => {
+      try {
     const childUid = localStorage.getItem("childUid");
     const isPaired = localStorage.getItem("isPaired");
     const userRole = localStorage.getItem("userRole");
@@ -22,8 +26,17 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
     }
 
     if (!childUid || !isPaired) {
+      console.log('No auth found, redirecting to login');
+      setLocation("/login");
+    } else {
+      console.log('Auth found:', { childUid, isPaired, userRole });
+    }
+    } catch (error) {
+      console.error('Auth check error:', error);
       setLocation("/login");
     }
+  };
+  checkAuth();
   }, [setLocation]);
 
   return <>{children}</>;

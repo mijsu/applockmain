@@ -1,26 +1,68 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { db, auth } from "@/lib/firebase";
-import { doc, setDoc, getDoc } from "firebase/firestore";
+import { doc, setDoc, getDoc, collection, query, where, getDocs } from "firebase/firestore";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, Baby, User } from "lucide-react";
 
 export default function Login() {
   const [, setLocation] = useLocation();
-  const [pairingCode, setPairingCode] = useState("");
-  const [childName, setChildName] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
+  const { toast } = useToast();
+
+  // Core state
   const [role, setRole] = useState<"child" | "parent" | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+
+  // Parent form state
   const [isParentLogin, setIsParentLogin] = useState(true);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [parentName, setParentName] = useState("");
-  const { toast } = useToast();
+
+  // Child form state
+  const [isPairingMode, setIsPairingMode] = useState(true);
+  const [pairingCode, setPairingCode] = useState("");
+  const [childName, setChildName] = useState("");
+  const [matchedChildName, setMatchedChildName] = useState<string | null>(null);
+
+  // Effect: Look up child when pairing code is entered
+  useEffect(() => {
+    const lookupChild = async () => {
+      if (!pairingCode || pairingCode.length !== 6 || !role || role !== "child") {
+        setMatchedChildName(null);
+        return;
+      }
+
+      try {
+        const childrenRef = collection(db, "children");
+        const q = query(childrenRef, where("pairingCode", "==", pairingCode));
+        const querySnapshot = await getDocs(q);
+
+        if (!querySnapshot.empty) {
+          const childData = querySnapshot.docs[0].data();
+          setMatchedChildName(childData.name);
+          // If in login mode, autofill the name
+          if (!isPairingMode) {
+            setChildName(childData.name);
+          }
+        } else {
+          setMatchedChildName(null);
+        }
+      } catch (error) {
+        console.error("Error looking up child:", error);
+        setMatchedChildName(null);
+      }
+    };
+
+    lookupChild();
+  }, [pairingCode, role, isPairingMode]);
+
+
 
   const handlePairing = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,28 +107,6 @@ export default function Login() {
     }
   };
 
-  const handleSkipPairing = async () => {
-    setIsLoading(true);
-    try {
-      const childUid = `guest_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-
-      localStorage.setItem("childUid", childUid);
-      localStorage.setItem("childName", "Guest");
-      localStorage.setItem("isPaired", "false");
-      localStorage.setItem("userRole", "child");
-
-      setLocation("/");
-    } catch (error) {
-      console.error("Session error:", error);
-      toast({
-        title: "Error",
-        description: "Failed to start session. Please try again.",
-        variant: "destructive",
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   const handleParentSignup = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -290,15 +310,68 @@ export default function Login() {
   }
 
   // Child login section
+
+  const handleChildLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+
+    try {
+      // Query Firebase for existing child with this pairing code
+      const childrenRef = collection(db, "children");
+      const q = query(childrenRef, where("pairingCode", "==", pairingCode));
+      const querySnapshot = await getDocs(q);
+
+      if (querySnapshot.empty) {
+        toast({
+          title: "Login failed",
+          description: "Invalid pairing code. Please try again.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Use the first matching child account
+      const childDoc = querySnapshot.docs[0];
+      const childData = childDoc.data();
+
+      localStorage.setItem("childUid", childData.uid);
+      localStorage.setItem("childName", childData.name);
+      localStorage.setItem("pairingCode", pairingCode);
+      localStorage.setItem("isPaired", "true");
+      localStorage.setItem("userRole", "child");
+
+      toast({
+        title: "Welcome back!",
+        description: `Logged in as ${childData.name}`,
+      });
+
+      setLocation("/");
+    } catch (error) {
+      console.error("Login error:", error);
+      toast({
+        title: "Login failed",
+        description: "Please check your pairing code and try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-gray-900 dark:to-gray-800 p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <CardTitle className="text-3xl">👶 Child Login</CardTitle>
-          <CardDescription>Pair this device with your parent's account</CardDescription>
+          <CardTitle className="text-3xl">👶 Child {isPairingMode ? "Registration" : "Login"}</CardTitle>
+          <CardDescription>
+            {isPairingMode 
+              ? "Pair this device with your parent's account" 
+              : "Login with your existing pairing code"}
+          </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handlePairing} className="space-y-4">
+          <form onSubmit={isPairingMode ? handlePairing : handleChildLogin} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="childName">Your Name</Label>
               <Input
@@ -320,16 +393,19 @@ export default function Login() {
                 maxLength={6}
                 required
               />
+              {matchedChildName && (
+                <div className="text-sm text-muted-foreground mt-1">Matched child: <strong>{matchedChildName}</strong></div>
+              )}
             </div>
 
             <Button type="submit" className="w-full" disabled={isLoading}>
               {isLoading ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Pairing...
+                  {isPairingMode ? "Pairing..." : "Logging in..."}
                 </>
               ) : (
-                "Pair Device"
+                isPairingMode ? "Pair Device" : "Login"
               )}
             </Button>
 
@@ -337,10 +413,12 @@ export default function Login() {
               type="button"
               variant="outline"
               className="w-full"
-              onClick={handleSkipPairing}
+              onClick={() => setIsPairingMode(!isPairingMode)}
               disabled={isLoading}
             >
-              Continue Without Pairing
+              {isPairingMode
+                ? (matchedChildName ? `Login as ${matchedChildName}` : "Already have a pairing code? Login")
+                : "New device? Pair with parent"}
             </Button>
 
             <Button

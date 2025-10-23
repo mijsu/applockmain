@@ -1,0 +1,5 @@
+# Copy this file to android/gradle.properties and fill in your keystore information
+MYAPP_UPLOAD_STORE_FILE=C:\\path\\to\\keystore.jks
+MYAPP_UPLOAD_STORE_PASSWORD=your_store_password
+MYAPP_UPLOAD_KEY_ALIAS=parentalcontrol
+MYAPP_UPLOAD_KEY_PASSWORD=your_key_password

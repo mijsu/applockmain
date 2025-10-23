@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { saveUsageLog } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
 import LockOverlay from "./LockOverlay";
+import YouTubeApp from "./YouTubeApp";
 
 interface AppIframeProps {
   app: {
@@ -106,14 +107,20 @@ export default function AppIframe({ app, initialMinutesUsed, onClose, onUsageUpd
           <X className="h-6 w-6" />
         </Button>
       </div>
-      <iframe
-        src={app.url}
-        className="w-full h-[calc(100vh-73px)]"
-        title={app.name}
-        sandbox="allow-same-origin allow-scripts allow-popups allow-forms allow-modals allow-presentation"
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
-        allowFullScreen
-      />
+      {app.id === 'youtube' ? (
+        <div className="h-[calc(100vh-73px)]">
+          <YouTubeApp apiKey="AIzaSyD6NWZz70uqYhlyxSLNXvhushSjwu0C4ew" />
+        </div>
+      ) : (
+        <iframe
+          src={app.url}
+          className="w-full h-[calc(100vh-73px)]"
+          title={app.name}
+          sandbox="allow-scripts allow-popups allow-forms allow-same-origin allow-presentation allow-modals"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+          allowFullScreen
+        />
+      )}
     </div>
   );
 }

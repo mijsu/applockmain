@@ -6,6 +6,43 @@ const app = express();
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
+// Enable CORS (development-friendly)
+app.use((req, res, next) => {
+  const origin = req.headers.origin as string | undefined;
+
+  // Allow localhost, local network, and capacitor origins
+  const allowedHosts = ['localhost', '127.0.0.1', '192.168.100.2', 'capacitor', 'ionic'];
+  
+  // In production, be more permissive for mobile app
+  if (process.env.NODE_ENV === 'production') {
+    res.header('Access-Control-Allow-Origin', '*');
+  } else if (origin) {
+    try {
+      const url = new URL(origin);
+      if (allowedHosts.includes(url.hostname)) {
+        res.header('Access-Control-Allow-Origin', origin);
+      }
+    } catch (e) {
+      // ignore invalid origin
+    }
+  }
+
+  // In development, be permissive to avoid CORS friction
+  if (app.get('env') === 'development' && !res.getHeader('Access-Control-Allow-Origin')) {
+    res.header('Access-Control-Allow-Origin', '*');
+  }
+
+  res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept');
+  res.header('Access-Control-Allow-Credentials', 'true');
+
+  if (req.method === 'OPTIONS') {
+    return res.status(200).end();
+  }
+
+  next();
+});
+
 app.use((req, res, next) => {
   const start = Date.now();
   const path = req.path;

@@ -19,9 +19,13 @@ interface UsageLog {
   minutesUsed: number;
 }
 
+import { db } from '../client/src/lib/firebase';
+import { collection, getDocs, doc, setDoc, getDoc } from 'firebase/firestore';
+
 class Storage {
   private apps: Map<string, App> = new Map();
   private usageLogs: Map<string, UsageLog> = new Map();
+  private initialized = false;
 
   constructor() {
     // Initialize with sample apps
@@ -65,7 +69,24 @@ class Storage {
     });
   }
 
-  getApps(): App[] {
+  async getApps(): Promise<App[]> {
+    // First try Firebase
+    try {
+      const appsCollection = collection(db, 'apps');
+      const snapshot = await getDocs(appsCollection);
+      
+      if (!snapshot.empty) {
+        return snapshot.docs.map(doc => doc.data() as App);
+      }
+    } catch (error) {
+      console.error('Failed to fetch apps from Firebase:', error);
+    }
+
+    // Fallback to in-memory apps
+    if (!this.initialized) {
+      this.seedApps();
+      this.initialized = true;
+    }
     return Array.from(this.apps.values());
   }
 

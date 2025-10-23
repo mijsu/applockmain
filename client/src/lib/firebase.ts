@@ -12,12 +12,53 @@ const firebaseConfig = {
   appId: "1:530748822212:web:2e43b68ffbdc96b8a1ef91"
 };
 
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getFirestore(app);
+// Initialize Firebase with retry logic and connection monitoring
+let app;
+let auth: Auth;
+let db: Firestore;
+let connectionAttempts = 0;
+const MAX_RETRIES = 3;
 
-console.log("Firebase initialized successfully");
+function initFirebase() {
+  try {
+    app = initializeApp(firebaseConfig);
+    auth = getAuth(app);
+    db = getFirestore(app);
+    
+    // Monitor connection status
+    const connRef = doc(db, '.info/connected');
+    onSnapshot(connRef, (snap) => {
+      if (snap.exists()) {
+        console.log('Connected to Firebase');
+      } else {
+        console.log('Disconnected from Firebase');
+        if (connectionAttempts < MAX_RETRIES) {
+          connectionAttempts++;
+          console.log(`Retrying connection (${connectionAttempts}/${MAX_RETRIES})...`);
+          setTimeout(initFirebase, 2000 * connectionAttempts);
+        }
+      }
+    }, (error) => {
+      console.error('Firebase connection error:', error);
+      if (connectionAttempts < MAX_RETRIES) {
+        connectionAttempts++;
+        console.log(`Retrying connection (${connectionAttempts}/${MAX_RETRIES})...`);
+        setTimeout(initFirebase, 2000 * connectionAttempts);
+      }
+    });
+
+    console.log('Firebase initialized successfully');
+  } catch (error) {
+    console.error('Firebase initialization error:', error);
+    if (connectionAttempts < MAX_RETRIES) {
+      connectionAttempts++;
+      console.log(`Retrying initialization (${connectionAttempts}/${MAX_RETRIES})...`);
+      setTimeout(initFirebase, 2000 * connectionAttempts);
+    }
+  }
+}
+
+initFirebase();
 
 export { auth, db };
 

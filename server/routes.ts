@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { z } from "zod";
+import { setupProxy } from "./proxy";
 
 const UsageLogSchema = z.object({
   appId: z.string(),
@@ -10,10 +11,14 @@ const UsageLogSchema = z.object({
 });
 
 export function registerRoutes(app: Express): Server {
+  // Setup proxy for YouTube
+  setupProxy(app);
+
   // Get all apps
   app.get("/api/apps", async (_req, res) => {
     try {
       const apps = await storage.getApps();
+      console.log('Sending apps:', apps);
       res.json(apps || []);
     } catch (error) {
       console.error("Error fetching apps:", error);

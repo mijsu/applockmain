@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/firebase";
-import { collection, query, where, getDocs, doc, setDoc } from "firebase/firestore";
+import { collection, query, where, getDocs, doc, setDoc, getDoc } from "firebase/firestore";
 import { LogOut, Lock, Unlock, Copy } from "lucide-react";
 
 interface ChildDevice {
@@ -58,23 +58,57 @@ export default function ParentDashboard() {
 
   const handleLockDevice = async (childUid: string) => {
     try {
-      await setDoc(doc(db, "commands", childUid), {
+      console.log("[Parent] Attempting to lock device:", childUid);
+      const commandRef = doc(db, "commands", childUid);
+      
+      // First check if the document exists
+      try {
+        const docSnap = await getDoc(commandRef);
+        console.log("[Parent] Command document exists:", docSnap.exists());
+        if (docSnap.exists()) {
+          console.log("[Parent] Existing command data:", docSnap.data());
+        }
+      } catch (checkError) {
+        console.error("[Parent] Error checking command document:", checkError);
+      }
+      
+      console.log("[Parent] Sending lock command...");
+      await setDoc(commandRef, {
         action: "lock",
         isActive: true,
-        timestamp: new Date().toISOString()
+        timestamp: new Date().toISOString(),
+        updatedBy: localStorage.getItem("parentUid") || "unknown"
       });
 
+      console.log("[Parent] Lock command sent successfully");
       setLockedDevices(prev => new Set(prev).add(childUid));
+      
+      // Verify the command was written
+      try {
+        const verifySnap = await getDoc(commandRef);
+        if (verifySnap.exists()) {
+          console.log("[Parent] Verification - Command was written:", verifySnap.data());
+        } else {
+          console.error("[Parent] Verification failed - Command document does not exist after writing");
+        }
+      } catch (verifyError) {
+        console.error("[Parent] Error verifying command write:", verifyError);
+      }
       
       toast({
         title: "Device locked",
         description: "The device has been locked remotely.",
       });
     } catch (error) {
-      console.error("Error locking device:", error);
+      console.error("[Parent] Error locking device:", error);
+      console.error("[Parent] Error details:", {
+        message: error.message,
+        code: error.code,
+        stack: error.stack
+      });
       toast({
         title: "Failed to lock device",
-        description: "Please try again.",
+        description: error.message || "Please try again.",
         variant: "destructive",
       });
     }
@@ -82,27 +116,50 @@ export default function ParentDashboard() {
 
   const handleUnlockDevice = async (childUid: string) => {
     try {
-      await setDoc(doc(db, "commands", childUid), {
+      console.log("[Parent] Attempting to unlock device:", childUid);
+      const commandRef = doc(db, "commands", childUid);
+      
+      console.log("[Parent] Sending unlock command...");
+      await setDoc(commandRef, {
         action: "unlock",
         isActive: false,
-        timestamp: new Date().toISOString()
+        timestamp: new Date().toISOString(),
+        updatedBy: localStorage.getItem("parentUid") || "unknown"
       });
 
+      console.log("[Parent] Unlock command sent successfully");
       setLockedDevices(prev => {
         const newSet = new Set(prev);
         newSet.delete(childUid);
         return newSet;
       });
       
+      // Verify the command was written
+      try {
+        const verifySnap = await getDoc(commandRef);
+        if (verifySnap.exists()) {
+          console.log("[Parent] Verification - Unlock command was written:", verifySnap.data());
+        } else {
+          console.error("[Parent] Verification failed - Command document does not exist after writing");
+        }
+      } catch (verifyError) {
+        console.error("[Parent] Error verifying unlock command write:", verifyError);
+      }
+      
       toast({
         title: "Device unlocked",
         description: "The device has been unlocked.",
       });
     } catch (error) {
-      console.error("Error unlocking device:", error);
+      console.error("[Parent] Error unlocking device:", error);
+      console.error("[Parent] Error details:", {
+        message: error.message,
+        code: error.code,
+        stack: error.stack
+      });
       toast({
         title: "Failed to unlock device",
-        description: "Please try again.",
+        description: error.message || "Please try again.",
         variant: "destructive",
       });
     }

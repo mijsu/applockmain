@@ -9,6 +9,7 @@ interface LockOverlayProps {
 }
 
 export default function LockOverlay({ appName, onClose }: LockOverlayProps) {
+  console.log("LockOverlay rendered with appName:", appName);
   return (
     <motion.div
       initial={{ opacity: 0 }}
