@@ -6,9 +6,11 @@ import { motion } from "framer-motion";
 interface LockOverlayProps {
   appName: string;
   onClose: () => void;
+  isParentLock?: boolean;
+  reason?: 'parent_lock' | 'time_limit';
 }
 
-export default function LockOverlay({ appName, onClose }: LockOverlayProps) {
+export default function LockOverlay({ appName, onClose, isParentLock, reason = 'time_limit' }: LockOverlayProps) {
   console.log("LockOverlay rendered with appName:", appName);
   return (
     <motion.div
@@ -37,9 +39,14 @@ export default function LockOverlay({ appName, onClose }: LockOverlayProps) {
           transition={{ delay: 0.4 }}
           className="space-y-2"
         >
-          <h2 className="text-3xl font-bold text-white">Time's Up!</h2>
+          <h2 className="text-3xl font-bold text-white">
+            {isParentLock ? "Device Locked" : "Time's Up!"}
+          </h2>
           <p className="text-xl text-gray-300">
-            You've reached your daily limit for {appName}
+            {isParentLock 
+              ? "Your device has been locked by your parent"
+              : `You've reached your daily limit for ${appName}`
+            }
           </p>
         </motion.div>
 
@@ -48,16 +55,24 @@ export default function LockOverlay({ appName, onClose }: LockOverlayProps) {
           animate={{ opacity: 1 }}
           transition={{ delay: 0.6 }}
         >
-          <p className="text-gray-400 mb-6">
-            Come back tomorrow to play again!
-          </p>
-          <Button 
-            size="lg" 
-            onClick={onClose}
-            className="bg-primary hover:bg-primary/90"
-          >
-            Back to Dashboard
-          </Button>
+          {!isParentLock ? (
+            <>
+              <p className="text-gray-400 mb-6">
+                Come back tomorrow to play again!
+              </p>
+              <Button 
+                size="lg" 
+                onClick={onClose}
+                className="bg-primary hover:bg-primary/90"
+              >
+                Back to Dashboard
+              </Button>
+            </>
+          ) : (
+            <p className="text-gray-400 mb-6">
+              Please wait for your parent to unlock the device.
+            </p>
+          )}
         </motion.div>
       </div>
     </motion.div>

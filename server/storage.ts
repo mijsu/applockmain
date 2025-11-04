@@ -15,6 +15,7 @@ interface App {
 interface UsageLog {
   id: string;
   appId: string;
+  childUid: string;
   date: string;
   minutesUsed: number;
 }
@@ -94,11 +95,12 @@ class Storage {
     return this.apps.get(id);
   }
 
-  saveUsageLog(appId: string, date: string, minutesUsed: number): UsageLog {
-    const logId = `${appId}_${date}`;
+  saveUsageLog(appId: string, childUid: string, date: string, minutesUsed: number): UsageLog {
+    const logId = `${childUid}_${appId}_${date}`;
     const log: UsageLog = {
       id: logId,
       appId,
+      childUid,
       date,
       minutesUsed
     };
@@ -106,8 +108,8 @@ class Storage {
     return log;
   }
 
-  getUsageLog(appId: string, date: string): UsageLog | undefined {
-    const logId = `${appId}_${date}`;
+  getUsageLog(appId: string, childUid: string, date: string): UsageLog | undefined {
+    const logId = `${childUid}_${appId}_${date}`;
     return this.usageLogs.get(logId);
   }
 }

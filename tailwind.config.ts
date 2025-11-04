@@ -103,10 +103,46 @@ export default {
           from: { height: "var(--radix-accordion-content-height)" },
           to: { height: "0" },
         },
+        blob: {
+          "0%": {
+            transform: "translate(0px, 0px) scale(1)",
+          },
+          "33%": {
+            transform: "translate(30px, -50px) scale(1.1)",
+          },
+          "66%": {
+            transform: "translate(-20px, 20px) scale(0.9)",
+          },
+          "100%": {
+            transform: "translate(0px, 0px) scale(1)",
+          },
+        },
+        "label-up": {
+          "0%": {
+            transform: "translateY(-50%) scale(1)",
+          },
+          "100%": {
+            transform: "translateY(-100%) scale(0.75)",
+          },
+        },
+        "input-highlight": {
+          "0%": {
+            boxShadow: "0 0 0 0 rgba(99, 102, 241, 0)",
+          },
+          "50%": {
+            boxShadow: "0 0 0 4px rgba(99, 102, 241, 0.1)",
+          },
+          "100%": {
+            boxShadow: "0 0 0 0 rgba(99, 102, 241, 0)",
+          },
+        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
+        "blob": "blob 7s infinite",
+        "label-up": "label-up 0.2s ease-out forwards",
+        "input-highlight": "input-highlight 0.5s ease-out",
       },
     },
   },

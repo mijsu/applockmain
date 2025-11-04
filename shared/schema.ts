@@ -35,6 +35,7 @@ export type App = typeof apps.$inferSelect;
 export const usageLogs = pgTable("usage_logs", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   appId: varchar("app_id").notNull().references(() => apps.id),
+  childUid: varchar("child_uid").notNull(),
   date: text("date").notNull(),
   minutesUsed: integer("minutes_used").notNull(),
 });
@@ -57,6 +58,7 @@ export const AppSchema = z.object({
 export const UsageLogSchema = z.object({
   id: z.string(),
   appId: z.string(),
+  childUid: z.string(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), // YYYY-MM-DD format
   minutesUsed: z.number().int().min(0)
 });

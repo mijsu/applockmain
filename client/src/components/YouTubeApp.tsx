@@ -2,9 +2,12 @@ import { useState, useEffect } from 'react';
 
 interface YouTubeAppProps {
   apiKey: string;
+  onVideoSelect?: (videoId: string | null) => void;
+  activeVideo?: string | null;
+  clearVideo?: () => void;
 }
 
-export default function YouTubeApp({ apiKey }: YouTubeAppProps) {
+export default function YouTubeApp({ apiKey, onVideoSelect, activeVideo, clearVideo }: YouTubeAppProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [videos, setVideos] = useState<any[]>([]);
   const [selectedVideo, setSelectedVideo] = useState<string | null>(null);
@@ -48,6 +51,27 @@ export default function YouTubeApp({ apiKey }: YouTubeAppProps) {
     setLoading(false);
   };
 
+  // Use activeVideo prop if provided, otherwise use local state
+  const videoToShow = activeVideo !== undefined ? activeVideo : selectedVideo;
+  
+  // Handle video selection
+  const handleVideoSelect = (videoId: string) => {
+    if (onVideoSelect) {
+      onVideoSelect(videoId);
+    } else {
+      setSelectedVideo(videoId);
+    }
+  };
+
+  // Handle video close
+  const handleCloseVideo = () => {
+    if (clearVideo) {
+      clearVideo();
+    } else {
+      setSelectedVideo(null);
+    }
+  };
+
   return (
     <div className="h-full flex flex-col bg-background text-foreground">
       {/* YouTube-like header */}
@@ -71,7 +95,7 @@ export default function YouTubeApp({ apiKey }: YouTubeAppProps) {
               placeholder="Search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full px-4 py-2 border rounded-l focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-4 py-2 border rounded-l focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white text-gray-900 dark:bg-gray-800 dark:text-gray-100 placeholder:text-gray-500"
             />
             <button
               type="submit"
@@ -90,7 +114,7 @@ export default function YouTubeApp({ apiKey }: YouTubeAppProps) {
             <div
               key={video.id?.videoId || video.id}
               className="cursor-pointer hover:bg-accent rounded-lg overflow-hidden"
-              onClick={() => setSelectedVideo(video.id?.videoId || video.id)}
+              onClick={() => handleVideoSelect(video.id?.videoId || video.id)}
             >
               <img
                 src={video.snippet?.thumbnails?.medium?.url}
@@ -107,12 +131,12 @@ export default function YouTubeApp({ apiKey }: YouTubeAppProps) {
       </div>
 
       {/* Video player modal */}
-      {selectedVideo && (
+      {videoToShow && (
         <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50">
           <div className="w-full max-w-5xl bg-background p-4 rounded-lg">
             <div className="flex justify-end mb-2">
               <button
-                onClick={() => setSelectedVideo(null)}
+                onClick={handleCloseVideo}
                 className="p-2 hover:bg-accent rounded-full"
               >
                 ✕
@@ -120,7 +144,7 @@ export default function YouTubeApp({ apiKey }: YouTubeAppProps) {
             </div>
             <div className="aspect-video">
               <iframe
-                src={`https://www.youtube.com/embed/${selectedVideo}?autoplay=1`}
+                src={`https://www.youtube.com/embed/${videoToShow}?autoplay=1`}
                 className="w-full h-full"
                 title="YouTube video player"
                 frameBorder="0"
